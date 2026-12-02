@@ -492,9 +492,10 @@ class CSSParser:
         self.custom = {} if custom is None else custom
         self.count = 0
 
-    def check_count(self) -> None:
+    def increment_count(self, increment: int = 1) -> None:
         """Check the current selector count."""
 
+        self.count += increment
         if self.count > SELECTOR_LIMIT:
             raise ValueError(f'Selector exceeds pseudo-class nesting limit of {SELECTOR_LIMIT}')
 
@@ -601,9 +602,7 @@ class CSSParser:
             ).process_selectors(flags=FLG_PSEUDO)
             self.custom[pseudo] = selector
 
-        self.count += selector.count
-        self.check_count()
-
+        self.increment_count(selector.count)
         sel.selectors.append(selector)
         has_selector = True
         return has_selector
@@ -635,64 +634,49 @@ class CSSParser:
             elif pseudo == ':empty':
                 sel.flags |= ct.SEL_EMPTY
             elif pseudo in (':link', ':any-link'):
-                self.count += CSS_LINK.count
-                self.check_count()
+                self.increment_count(CSS_LINK.count)
                 sel.selectors.append(CSS_LINK)
             elif pseudo == ':checked':
-                self.count += CSS_CHECKED.count
-                self.check_count()
+                self.increment_count(CSS_CHECKED.count)
                 sel.selectors.append(CSS_CHECKED)
             elif pseudo == ':default':
-                self.count += CSS_DEFAULT.count
-                self.check_count()
+                self.increment_count(CSS_DEFAULT.count)
                 sel.selectors.append(CSS_DEFAULT)
             elif pseudo == ':indeterminate':
-                self.count += CSS_INDETERMINATE.count
-                self.check_count()
+                self.increment_count(CSS_INDETERMINATE.count)
                 sel.selectors.append(CSS_INDETERMINATE)
             elif pseudo == ":disabled":
-                self.count += CSS_DISABLED.count
-                self.check_count()
+                self.increment_count(CSS_DISABLED.count)
                 sel.selectors.append(CSS_DISABLED)
             elif pseudo == ":enabled":
-                self.count += CSS_ENABLED.count
-                self.check_count()
+                self.increment_count(CSS_ENABLED.count)
                 sel.selectors.append(CSS_ENABLED)
             elif pseudo == ":required":
-                self.count += CSS_REQUIRED.count
-                self.check_count()
+                self.increment_count(CSS_REQUIRED.count)
                 sel.selectors.append(CSS_REQUIRED)
             elif pseudo == ":muted":
-                self.count += CSS_MUTED.count
-                self.check_count()
+                self.increment_count(CSS_MUTED.count)
                 sel.selectors.append(CSS_MUTED)
             elif pseudo == ":open":
-                self.count += CSS_OPEN.count
-                self.check_count()
+                self.increment_count(CSS_OPEN.count)
                 sel.selectors.append(CSS_OPEN)
             elif pseudo == ":optional":
-                self.count += CSS_OPTIONAL.count
-                self.check_count()
+                self.increment_count(CSS_OPTIONAL.count)
                 sel.selectors.append(CSS_OPTIONAL)
             elif pseudo == ":read-only":
-                self.count += CSS_READ_ONLY.count
-                self.check_count()
+                self.increment_count(CSS_READ_ONLY.count)
                 sel.selectors.append(CSS_READ_ONLY)
             elif pseudo == ":read-write":
-                self.count += CSS_READ_WRITE.count
-                self.check_count()
+                self.increment_count(CSS_READ_WRITE.count)
                 sel.selectors.append(CSS_READ_WRITE)
             elif pseudo == ":in-range":
-                self.count += CSS_IN_RANGE.count
-                self.check_count()
+                self.increment_count(CSS_IN_RANGE.count)
                 sel.selectors.append(CSS_IN_RANGE)
             elif pseudo == ":out-of-range":
-                self.count += CSS_OUT_OF_RANGE.count
-                self.check_count()
+                self.increment_count(CSS_OUT_OF_RANGE.count)
                 sel.selectors.append(CSS_OUT_OF_RANGE)
             elif pseudo == ":placeholder-shown":
-                self.count += CSS_PLACEHOLDER_SHOWN.count
-                self.check_count()
+                self.increment_count(CSS_PLACEHOLDER_SHOWN.count)
                 sel.selectors.append(CSS_PLACEHOLDER_SHOWN)
             elif pseudo == ':first-child':
                 sel.nth.append(ct.SelectorNth(1, False, 0, False, False, ct.SelectorList()))
@@ -793,8 +777,7 @@ class CSSParser:
             else:
                 # Use default `*|*` for `of S`.
                 nth_sel = CSS_NTH_OF_S_DEFAULT
-                self.count += nth_sel.count
-                self.check_count()
+                self.increment_count(nth_sel.count)
             if pseudo_sel == ':nth-child':
                 sel.nth.append(ct.SelectorNth(s1, var, s2, False, False, nth_sel))
             elif pseudo_sel == ':nth-last-child':
@@ -845,6 +828,12 @@ class CSSParser:
         if not combinator:
             combinator = WS_COMBINATOR
         if combinator == COMMA_COMBINATOR:
+            if not has_selector:
+                raise SelectorSyntaxError(
+                    f"The combinator '{combinator}' at position {index}, must have a selector before it",
+                    self.pattern,
+                    index
+                )
             sel.rel_type = rel_type
             selectors[-1].relations.append(sel)
             rel_type = ":" + WS_COMBINATOR
@@ -899,9 +888,8 @@ class CSSParser:
 
             # If we are in a forgiving pseudo class, just make the selector a "no match"
             if combinator == COMMA_COMBINATOR:
-                sel.no_match = True
+                self.increment_count()
                 del relations[:]
-                selectors.append(sel)
         else:
             if combinator == COMMA_COMBINATOR:
                 if not sel.tag and not is_pseudo:
@@ -1050,8 +1038,7 @@ class CSSParser:
                 key, m = next(iselector)
 
                 if key not in ('combine', 'pseudo_close'):
-                    self.count += 1
-                    self.check_count()
+                    self.increment_count()
 
                 # Handle parts
                 if key == "at_rule":
@@ -1143,6 +1130,7 @@ class CSSParser:
         # Forgive empty slots in pseudo-classes that have lists (and are forgiving)
         elif is_forgive and (not selectors or not relations):
             # Handle normal pseudo-classes with empty slots like `:is()` etc.
+            self.increment_count()
             sel.no_match = True
             del relations[:]
             selectors.append(sel)
